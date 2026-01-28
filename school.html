@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Boosh Shop - Full Management</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --sidebar: #0f172a;
+            --primary: #3b82f6;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --text: #334155;
+        }
+
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; color: var(--text); }
+        
+        .sidebar { width: 240px; background: var(--sidebar); height: 100vh; color: white; padding: 25px; position: sticky; top: 0; }
+        .sidebar h2 { font-size: 1.2rem; border-bottom: 1px solid #334155; padding-bottom: 15px; text-align: center; }
+        .sidebar button { 
+            width: 100%; padding: 12px; margin: 8px 0; border: none; border-radius: 8px; 
+            background: transparent; color: #94a3b8; cursor: pointer; text-align: left; transition: 0.3s;
+        }
+        .sidebar button.active { background: var(--primary); color: white; }
+
+        .main { flex: 1; padding: 30px; }
+        .flex-container { display: flex; gap: 20px; align-items: flex-start; }
+        .box { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        input, select { padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%; margin: 8px 0; box-sizing: border-box; font-size: 0.95rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #f1f5f9; }
+        
+        /* Specialized Table Inputs */
+        .edit-name { width: 180px !important; font-weight: bold; }
+        .edit-num { width: 80px !important; }
+
+        .btn { padding: 10px 15px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
+        .btn-blue { background: var(--primary); width: 100%; }
+        .btn-green { background: var(--success); width: 100%; }
+        .btn-red { background: var(--danger); }
+        .btn-update { background: #6366f1; font-size: 0.8rem; }
+
+        /* Receipt Style */
+        #receipt-paper {
+            width: 300px; background: #fff; padding: 20px; border: 1px solid #ddd;
+            font-family: 'Courier New', Courier, monospace; color: #000;
+        }
+        .r-center { text-align: center; }
+        .r-line { border-top: 1px dashed #000; margin: 10px 0; }
+        .r-flex { display: flex; justify-content: space-between; margin: 4px 0; }
+        .r-barcode { height: 40px; background: repeating-linear-gradient(90deg, #000, #000 2px, #fff 2px, #fff 4px); margin-top: 15px; }
+
+        .tab { display: none; }
+        .tab.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>🚀 BOOSH SHOP</h2>
+    <button class="active" onclick="openTab('posTab', this)">Sales Console</button>
+    <button onclick="openTab('inventoryTab', this)">Stock Management</button>
+    <button onclick="openTab('historyTab', this)">History</button>
+    <button style="margin-top: 50px; color: #f87171;" onclick="resetAll()">Reset System</button>
+</div>
+
+<div class="main">
+    <div id="posTab" class="tab active">
+        <div class="flex-container">
+            <div style="flex: 1;">
+                <div class="box">
+                    <h3>Customer Name</h3>
+                    <input type="text" id="custName" placeholder="Enter Customer Name" oninput="updateReceiptHeader()">
+                </div>
+                <div class="box">
+                    <h3>Add Items to Cart</h3>
+                    <select id="prodSelect"></select>
+                    <input type="number" id="sellQty" value="1">
+                    <button class="btn btn-blue" onclick="addToCart()">+ Add to Cart</button>
+                </div>
+                <div class="box">
+                    <h3>Cart List</h3>
+                    <table id="cartTable">
+                        <thead><tr><th>Item</th><th>Qty</th><th>Total</th></tr></thead>
+                        <tbody id="cartBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div style="width: 340px;">
+                <div id="receipt-paper">
+                    <div class="r-center">**************************</div>
+                    <div class="r-center" style="font-weight:bold; font-size:18px;">BOOSH SHOP</div>
+                    <div class="r-center">OFFICIAL RECEIPT</div>
+                    <div class="r-center">**************************</div>
+                    <div class="r-flex"><span>Date:</span> <span id="r-date">--/--/--</span></div>
+                    <div class="r-flex"><span>Customer:</span> <span id="r-cust-name">Walk-in</span></div>
+                    <div class="r-line"></div>
+                    <div id="r-items-list"><div class="r-center" style="color:#999">Empty Cart</div></div>
+                    <div class="r-line" style="border-top: 2px double #000;"></div>
+                    <div class="r-flex" style="font-weight:bold;"><span>TOTAL AMOUNT</span><span id="r-total">$0.00</span></div>
+                    <div class="r-line"></div>
+                    <div class="r-center">*** THANK YOU! ***</div>
+                    <div class="r-barcode"></div>
+                </div>
+                <button class="btn btn-green" onclick="completeSale()" style="margin-top:15px;">PRINT & COMPLETE</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="inventoryTab" class="tab">
+        <div class="box">
+            <h3>Add New Product</h3>
+            <div style="display: flex; gap: 10px;">
+                <input id="pName" placeholder="Product Name">
+                <input id="pPrice" type="number" placeholder="Price">
+                <input id="pStock" type="number" placeholder="Stock">
+                <button class="btn btn-blue" onclick="addInventory()" style="width:250px;">Add Item</button>
+            </div>
+        </div>
+        <div class="box">
+            <h3>Inventory Management (Edit any field and click Update)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product Name</th>
+                        <th>Price ($)</th>
+                        <th>Stock Qty</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="historyTab" class="tab">
+        <div class="box">
+            <h3>Sales History</h3>
+            <table>
+                <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total Paid</th></tr></thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let products = JSON.parse(localStorage.getItem("products")) || [];
+    let history = JSON.parse(localStorage.getItem("history")) || [];
+    let cart = [];
+
+    function openTab(id, btn) {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.getElementById(id).classList.add("active");
+        document.querySelectorAll(".sidebar button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderAll();
+    }
+
+    function updateReceiptHeader() {
+        document.getElementById("r-cust-name").innerText = document.getElementById("custName").value || "Walk-in";
+    }
+
+    // --- INVENTORY LOGIC (EDITING ENABLED) ---
+    function addInventory() {
+        const n = document.getElementById("pName"), p = document.getElementById("pPrice"), s = document.getElementById("pStock");
+        if(!n.value || isNaN(p.value)) return alert("Fill Name and Price");
+        products.push({ name: n.value, price: parseFloat(p.value), stock: parseInt(s.value) || 0 });
+        save(); renderAll();
+        n.value = ""; p.value = ""; s.value = ""; n.focus();
+    }
+
+    function saveEdit(index) {
+        const newName = document.getElementById(`edit-name-${index}`).value;
+        const newPrice = parseFloat(document.getElementById(`edit-price-${index}`).value);
+        const newStock = parseInt(document.getElementById(`edit-stock-${index}`).value);
+
+        if(!newName || isNaN(newPrice) || isNaN(newStock)) return alert("Invalid data in row");
+
+        products[index].name = newName;
+        products[index].price = newPrice;
+        products[index].stock = newStock;
+
+        save();
+        renderAll();
+        alert("Product updated!");
+    }
+
+    // --- POS LOGIC ---
+    function addToCart() {
+        const sel = document.getElementById("prodSelect"), qtyBox = document.getElementById("sellQty");
+        const idx = sel.value; const qty = parseInt(qtyBox.value);
+        if(idx === "" || qty <= 0) return;
+        
+        const p = products[idx];
+        if(qty > p.stock) return alert("Not enough stock!");
+
+        const exists = cart.find(i => i.name === p.name);
+        if(exists) { exists.qty += qty; exists.total = exists.qty * exists.price; }
+        else { cart.push({ name: p.name, qty, price: p.price, total: qty * p.price, index: idx }); }
+        
+        renderCart();
+        sel.value = ""; qtyBox.value = "1";
+    }
+
+    function renderCart() {
+        const rList = document.getElementById("r-items-list"), cBody = document.getElementById("cartBody"), rTotal = document.getElementById("r-total");
+        cBody.innerHTML = ""; rList.innerHTML = ""; let total = 0;
+        cart.forEach(item => {
+            total += item.total;
+            cBody.innerHTML += `<tr><td>${item.name}</td><td>${item.qty}</td><td>$${item.total.toFixed(2)}</td></tr>`;
+            rList.innerHTML += `<div class="r-flex"><span>${item.qty}x ${item.name}</span><span>$${item.total.toFixed(2)}</span></div>`;
+        });
+        rTotal.innerText = `$${total.toFixed(2)}`;
+        document.getElementById("r-date").innerText = new Date().toLocaleDateString();
+    }
+
+    function completeSale() {
+        if(cart.length === 0) return alert("Empty Cart");
+        const customer = document.getElementById("custName").value || "Walk-in";
+        
+        cart.forEach(item => { products[item.index].stock -= item.qty; });
+        const sale = {
+            date: new Date().toLocaleString(),
+            customer: customer,
+            items: cart.map(i => `${i.qty}x ${i.name}`).join(", "),
+            total: cart.reduce((s, i) => s + i.total, 0)
+        };
+        history.unshift(sale);
+        save();
+
+        const content = document.getElementById("receipt-paper").innerHTML;
+        const win = window.open("", "", "width=350,height=600");
+        win.document.write(`<html><body onload="window.print();window.close()"><style>body{font-family:monospace;width:300px}.r-flex{display:flex;justify-content:space-between}.r-center{text-align:center}.r-line{border-top:1px dashed #000;margin:10px 0}.r-barcode{height:40px;background:#000;margin-top:10px}</style>${content}</body></html>`);
+        
+        cart = []; document.getElementById("custName").value = ""; updateReceiptHeader();
+        renderAll();
+    }
+
+    function renderAll() {
+        // Dropdown for POS
+        const sel = document.getElementById("prodSelect");
+        sel.innerHTML = '<option value="">-- Choose Product --</option>';
+        products.forEach((p, i) => { if(p.stock > 0) sel.innerHTML += `<option value="${i}">${p.name} ($${p.price})</option>`; });
+
+        // Editable Inventory Table
+        const invBody = document.getElementById("inventoryBody");
+        invBody.innerHTML = products.map((p, i) => `
+            <tr>
+                <td><input type="text" id="edit-name-${i}" class="edit-name" value="${p.name}"></td>
+                <td><input type="number" id="edit-price-${i}" class="edit-num" value="${p.price}"></td>
+                <td><input type="number" id="edit-stock-${i}" class="edit-num" value="${p.stock}"></td>
+                <td>
+                    <button class="btn btn-update" onclick="saveEdit(${i})">Update</button>
+                    <button class="btn-red" style="padding: 5px 10px;" onclick="if(confirm('Delete?')){products.splice(${i},1);save();renderAll();}">X</button>
+                </td>
+            </tr>
+        `).join("");
+
+        // Sales History
+        document.getElementById("historyBody").innerHTML = history.map(h => `<tr><td>${h.date}</td><td>${h.customer}</td><td>${h.items}</td><td>$${h.total.toFixed(2)}</td></tr>`).join("");
+        renderCart();
+    }
+
+    function save() { localStorage.setItem("products", JSON.stringify(products)); localStorage.setItem("history", JSON.stringify(history)); }
+    function resetAll() { if(confirm("Wipe all data?")) { localStorage.clear(); location.reload(); } }
+    renderAll();
+</script>
+</body>
+</html>
