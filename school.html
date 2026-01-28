@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Boosh Shop - Full Management</title>
+    <title>Boosh Shop - Stock Warning System</title>
     <style>
         :root {
             --bg: #f8fafc;
@@ -10,6 +10,7 @@
             --primary: #3b82f6;
             --success: #22c55e;
             --danger: #ef4444;
+            --warning: #f59e0b;
             --text: #334155;
         }
 
@@ -27,13 +28,16 @@
         .flex-container { display: flex; gap: 20px; align-items: flex-start; }
         .box { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
         
-        input, select { padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%; margin: 8px 0; box-sizing: border-box; font-size: 0.95rem; }
+        input, select { padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%; margin: 8px 0; box-sizing: border-box; }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { text-align: left; padding: 10px; border-bottom: 1px solid #f1f5f9; }
         
-        /* Specialized Table Inputs */
-        .edit-name { width: 180px !important; font-weight: bold; }
-        .edit-num { width: 80px !important; }
+        /* Warning Styles */
+        .low-stock-row { background-color: #fff1f2; }
+        .warning-text { color: var(--danger); font-weight: bold; font-size: 0.8rem; display: block; }
+        
+        .edit-name { width: 150px !important; }
+        .edit-num { width: 70px !important; }
 
         .btn { padding: 10px 15px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
         .btn-blue { background: var(--primary); width: 100%; }
@@ -74,13 +78,13 @@
                     <input type="text" id="custName" placeholder="Enter Customer Name" oninput="updateReceiptHeader()">
                 </div>
                 <div class="box">
-                    <h3>Add Items to Cart</h3>
+                    <h3>Cart Selection</h3>
                     <select id="prodSelect"></select>
                     <input type="number" id="sellQty" value="1">
                     <button class="btn btn-blue" onclick="addToCart()">+ Add to Cart</button>
                 </div>
                 <div class="box">
-                    <h3>Cart List</h3>
+                    <h3>Current Cart</h3>
                     <table id="cartTable">
                         <thead><tr><th>Item</th><th>Qty</th><th>Total</th></tr></thead>
                         <tbody id="cartBody"></tbody>
@@ -91,7 +95,7 @@
             <div style="width: 340px;">
                 <div id="receipt-paper">
                     <div class="r-center">**************************</div>
-                    <div class="r-center" style="font-weight:bold; font-size:18px;">BOOSH SHOP</div>
+                    <div class="r-center r-bold" style="font-size: 18px;">BOOSH SHOP</div>
                     <div class="r-center">OFFICIAL RECEIPT</div>
                     <div class="r-center">**************************</div>
                     <div class="r-flex"><span>Date:</span> <span id="r-date">--/--/--</span></div>
@@ -116,11 +120,11 @@
                 <input id="pName" placeholder="Product Name">
                 <input id="pPrice" type="number" placeholder="Price">
                 <input id="pStock" type="number" placeholder="Stock">
-                <button class="btn btn-blue" onclick="addInventory()" style="width:250px;">Add Item</button>
+                <button class="btn btn-blue" onclick="addInventory()" style="width:200px;">Add Item</button>
             </div>
         </div>
         <div class="box">
-            <h3>Inventory Management (Edit any field and click Update)</h3>
+            <h3>Inventory Control (⚠️ Warning at 5 items or less)</h3>
             <table>
                 <thead>
                     <tr>
@@ -163,7 +167,6 @@
         document.getElementById("r-cust-name").innerText = document.getElementById("custName").value || "Walk-in";
     }
 
-    // --- INVENTORY LOGIC (EDITING ENABLED) ---
     function addInventory() {
         const n = document.getElementById("pName"), p = document.getElementById("pPrice"), s = document.getElementById("pStock");
         if(!n.value || isNaN(p.value)) return alert("Fill Name and Price");
@@ -173,29 +176,20 @@
     }
 
     function saveEdit(index) {
-        const newName = document.getElementById(`edit-name-${index}`).value;
-        const newPrice = parseFloat(document.getElementById(`edit-price-${index}`).value);
-        const newStock = parseInt(document.getElementById(`edit-stock-${index}`).value);
-
-        if(!newName || isNaN(newPrice) || isNaN(newStock)) return alert("Invalid data in row");
-
-        products[index].name = newName;
-        products[index].price = newPrice;
-        products[index].stock = newStock;
-
-        save();
-        renderAll();
+        products[index].name = document.getElementById(`edit-name-${index}`).value;
+        products[index].price = parseFloat(document.getElementById(`edit-price-${index}`).value);
+        products[index].stock = parseInt(document.getElementById(`edit-stock-${index}`).value);
+        save(); renderAll();
         alert("Product updated!");
     }
 
-    // --- POS LOGIC ---
     function addToCart() {
         const sel = document.getElementById("prodSelect"), qtyBox = document.getElementById("sellQty");
         const idx = sel.value; const qty = parseInt(qtyBox.value);
         if(idx === "" || qty <= 0) return;
         
         const p = products[idx];
-        if(qty > p.stock) return alert("Not enough stock!");
+        if(qty > p.stock) return alert("Insufficient stock!");
 
         const exists = cart.find(i => i.name === p.name);
         if(exists) { exists.qty += qty; exists.total = exists.qty * exists.price; }
@@ -221,7 +215,15 @@
         if(cart.length === 0) return alert("Empty Cart");
         const customer = document.getElementById("custName").value || "Walk-in";
         
-        cart.forEach(item => { products[item.index].stock -= item.qty; });
+        let lowStockItems = [];
+
+        cart.forEach(item => { 
+            products[item.index].stock -= item.qty; 
+            if(products[item.index].stock <= 5) {
+                lowStockItems.push(`${products[item.index].name} (Left: ${products[item.index].stock})`);
+            }
+        });
+
         const sale = {
             date: new Date().toLocaleString(),
             customer: customer,
@@ -231,35 +233,43 @@
         history.unshift(sale);
         save();
 
+        // Print
         const content = document.getElementById("receipt-paper").innerHTML;
         const win = window.open("", "", "width=350,height=600");
         win.document.write(`<html><body onload="window.print();window.close()"><style>body{font-family:monospace;width:300px}.r-flex{display:flex;justify-content:space-between}.r-center{text-align:center}.r-line{border-top:1px dashed #000;margin:10px 0}.r-barcode{height:40px;background:#000;margin-top:10px}</style>${content}</body></html>`);
         
+        // Show Warnings after printing
+        if(lowStockItems.length > 0) {
+            alert("⚠️ WARNING: THE FOLLOWING ITEMS ARE LOW ON STOCK:\n\n" + lowStockItems.join("\n"));
+        }
+
         cart = []; document.getElementById("custName").value = ""; updateReceiptHeader();
         renderAll();
     }
 
     function renderAll() {
-        // Dropdown for POS
         const sel = document.getElementById("prodSelect");
         sel.innerHTML = '<option value="">-- Choose Product --</option>';
         products.forEach((p, i) => { if(p.stock > 0) sel.innerHTML += `<option value="${i}">${p.name} ($${p.price})</option>`; });
 
-        // Editable Inventory Table
         const invBody = document.getElementById("inventoryBody");
-        invBody.innerHTML = products.map((p, i) => `
-            <tr>
-                <td><input type="text" id="edit-name-${i}" class="edit-name" value="${p.name}"></td>
+        invBody.innerHTML = products.map((p, i) => {
+            const isLow = p.stock <= 5;
+            return `
+            <tr class="${isLow ? 'low-stock-row' : ''}">
+                <td>
+                    <input type="text" id="edit-name-${i}" class="edit-name" value="${p.name}">
+                    ${isLow ? '<span class="warning-text">⚠️ REPLENISH SOON</span>' : ''}
+                </td>
                 <td><input type="number" id="edit-price-${i}" class="edit-num" value="${p.price}"></td>
-                <td><input type="number" id="edit-stock-${i}" class="edit-num" value="${p.stock}"></td>
+                <td><input type="number" id="edit-stock-${i}" class="edit-num" value="${p.stock}" style="${isLow ? 'color:red; font-weight:bold;' : ''}"></td>
                 <td>
                     <button class="btn btn-update" onclick="saveEdit(${i})">Update</button>
-                    <button class="btn-red" style="padding: 5px 10px;" onclick="if(confirm('Delete?')){products.splice(${i},1);save();renderAll();}">X</button>
+                    <button class="btn-red" style="padding:5px 10px;" onclick="if(confirm('Delete?')){products.splice(${i},1);save();renderAll();}">X</button>
                 </td>
-            </tr>
-        `).join("");
+            </tr>`;
+        }).join("");
 
-        // Sales History
         document.getElementById("historyBody").innerHTML = history.map(h => `<tr><td>${h.date}</td><td>${h.customer}</td><td>${h.items}</td><td>$${h.total.toFixed(2)}</td></tr>`).join("");
         renderCart();
     }
